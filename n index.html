@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Management System</title>
+    <style>
+        body { font-family: Arial; margin: 20px; }
+        .hidden { display: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+        th { background: #f2f2f2; }
+        input, select { padding: 6px; margin: 5px; }
+        button { padding: 7px 12px; cursor: pointer; margin: 5px; }
+        #loginBox, #dashboard { width: 80%; margin: auto; }
+    </style>
+
+    <!-- jsPDF for PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <!-- SheetJS for Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<!-- ========================= LOGIN SECTION ========================= -->
+<div id="loginBox">
+    <h2>Login</h2>
+    <label>Username</label><br>
+    <input id="username"><br>
+    <label>Password</label><br>
+    <input id="password" type="password"><br>
+    <label>Role</label><br>
+    <select id="role">
+        <option>admin</option>
+        <option>teacher</option>
+        <option>student</option>
+    </select><br><br>
+    <button onclick="login()">Login</button>
+</div>
+
+<!-- ========================= DASHBOARD SECTION ========================= -->
+<div id="dashboard" class="hidden">
+    <h2>Student Management Dashboard</h2>
+    <p id="welcome"></p>
+
+    <!-- SEARCH -->
+    <input id="searchBox" placeholder="Search student..." onkeyup="renderTable()">
+
+    <!-- FORM -->
+    <h3>Add / Edit Student</h3>
+    <input id="sid" placeholder="ID">
+    <input id="sname" placeholder="Name">
+    <input id="sclass" placeholder="Class">
+    <input id="sage" placeholder="Age" type="number">
+    <button onclick="addStudent()">Save</button>
+
+    <!-- BUTTONS -->
+    <br>
+    <button onclick="downloadPDF()">Export PDF</button>
+    <button onclick="downloadExcel()">Export Excel</button>
+    <button onclick="logout()">Logout</button>
+
+    <!-- TABLE -->
+    <table id="studentTable">
+        <thead>
+            <tr>
+                <th>ID</th><th>Name</th><th>Class</th><th>Age</th><th>Actions</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script>
+// ========================= SAMPLE USERS =========================
+const USERS = [
+    { username: "admin", password: "123", role: "admin" },
+    { username: "teacher", password: "123", role: "teacher" },
+    { username: "student", password: "123", role: "student" }
+];
+
+// ========================= LOGIN LOGIC =========================
+function login() {
+    let u = username.value;
+    let p = password.value;
+    let r = role.value;
+
+    let user = USERS.find(x => x.username === u && x.password === p && x.role === r);
+
+    if (!user) return alert("Invalid login!");
+
+    localStorage.setItem("role", r);
+
+    loginBox.classList.add("hidden");
+    dashboard.classList.remove("hidden");
+    welcome.innerHTML = "Logged in as: <b>" + r + "</b>";
+    renderTable();
+}
+
+function logout() {
+    localStorage.removeItem("role");
+    location.reload();
+}
+
+// ========================= STUDENT CRUD =========================
+let students = JSON.parse(localStorage.getItem("students") || "[]");
+
+function addStudent() {
+    let student = {
+        id: sid.value,
+        name: sname.value,
+        class: sclass.value,
+        age: sage.value
+    };
+
+    if (!student.id || !student.name) return alert("ID & Name required!");
+
+    let index = students.findIndex(x => x.id === student.id);
+
+    if (index >= 0) students[index] = student;
+    else students.push(student);
+
+    saveStudents();
+    clearForm();
+    renderTable();
+}
+
+function clearForm() {
+    sid.value = "";
+    sname.value = "";
+    sclass.value = "";
+    sage.value = "";
+}
+
+function editStudent(id) {
+    let s = students.find(x => x.id === id);
+    sid.value = s.id;
+    sname.value = s.name;
+    sclass.value = s.class;
+    sage.value = s.age;
+}
+
+function deleteStudent(id) {
+    if (!confirm("Delete student?")) return;
+
+    students = students.filter(s => s.id !== id);
+    saveStudents();
+    renderTable();
+}
+
+function saveStudents() {
+    localStorage.setItem("students", JSON.stringify(students));
+}
+
+// ========================= RENDER TABLE =========================
+function renderTable() {
+    let tbody = document.querySelector("#studentTable tbody");
+    tbody.innerHTML = "";
+
+    let keyword = searchBox.value.toLowerCase();
+
+    students
+    .filter(s => s.name.toLowerCase().includes(keyword) || s.id.includes(keyword))
+    .forEach(s => {
+        let row = `<tr>
+            <td>${s.id}</td>
+            <td>${s.name}</td>
+            <td>${s.class}</td>
+            <td>${s.age}</td>
+            <td>
+                <button onclick="editStudent('${s.id}')">Edit</button>
+                <button onclick="deleteStudent('${s.id}')">Delete</button>
+            </td>
+        </tr>`;
+        tbody.innerHTML += row;
+    });
+}
+
+// ========================= EXPORT PDF =========================
+function downloadPDF() {
+    const { jsPDF } = window.jspdf;
+    let doc = new jsPDF();
+
+    doc.text("Student Report", 10, 10);
+
+    let y = 20;
+    students.forEach(s => {
+        doc.text(`${s.id}  |  ${s.name}  |  ${s.class}  |  ${s.age}`, 10, y);
+        y += 10;
+    });
+
+    doc.save("students.pdf");
+}
+
+// ========================= EXPORT EXCEL =========================
+function downloadExcel() {
+    let ws = XLSX.utils.json_to_sheet(students);
+    let wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Students");
+    XLSX.writeFile(wb, "students.xlsx");
+}
+</script>
+
+</body>
+</html>
